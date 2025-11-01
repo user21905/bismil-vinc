@@ -8,6 +8,139 @@ class AdminPanel {
         this.init();
     }
 
+    setupContactActions() {
+        // Eski listener'ları temizle
+        const container = document.getElementById('contactsList');
+        const recent = document.getElementById('recentContacts');
+        
+        if (container) {
+            // Mevcut handler'ı kaldır
+            const oldHandler = container._contactDeleteHandler;
+            if (oldHandler) {
+                container.removeEventListener('click', oldHandler);
+            }
+            
+            // Yeni handler ekle
+            const handler = async (e) => {
+                const btn = e.target.closest('[data-action="delete-contact"]');
+                if (!btn) return;
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const id = btn.getAttribute('data-id');
+                if (!id) return;
+                
+                if (!confirm('Bu mesajı silmek istiyor musunuz?')) return;
+                
+                // Butonu disable et
+                btn.disabled = true;
+                btn.textContent = 'Siliniyor...';
+                
+                try {
+                    const res = await fetch(`/api/admin/contacts/${encodeURIComponent(id)}`, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': `Bearer ${this.token}` }
+                    });
+                    
+                    const data = await res.json();
+                    if (data.success) {
+                        // Optimistik update - kartı hemen kaldır
+                        const contactItem = btn.closest('.contact-item');
+                        if (contactItem) {
+                            contactItem.style.transition = 'opacity 0.3s';
+                            contactItem.style.opacity = '0';
+                            setTimeout(() => {
+                                contactItem.remove();
+                                // Liste boşsa mesaj göster
+                                if (container && container.children.length === 0) {
+                                    container.innerHTML = '<p>Henüz mesaj yok</p>';
+                                }
+                            }, 300);
+                        }
+                        
+                        this.showMessage('Mesaj silindi', 'success');
+                        // Liste yenileme - arka planda
+                        this.loadContacts();
+                        this.loadRecentContacts();
+                    } else {
+                        btn.disabled = false;
+                        btn.textContent = 'Sil';
+                        this.showMessage('Mesaj silinemedi', 'error');
+                    }
+                } catch (error) {
+                    console.error('Delete contact error:', error);
+                    btn.disabled = false;
+                    btn.textContent = 'Sil';
+                    this.showMessage('Mesaj silinemedi', 'error');
+                }
+            };
+            
+            container._contactDeleteHandler = handler;
+            container.addEventListener('click', handler);
+        }
+        
+        if (recent) {
+            // Recent contacts için aynı işlem
+            const oldHandler = recent._contactDeleteHandler;
+            if (oldHandler) {
+                recent.removeEventListener('click', oldHandler);
+            }
+            
+            const handler = async (e) => {
+                const btn = e.target.closest('[data-action="delete-contact"]');
+                if (!btn) return;
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const id = btn.getAttribute('data-id');
+                if (!id) return;
+                
+                if (!confirm('Bu mesajı silmek istiyor musunuz?')) return;
+                
+                btn.disabled = true;
+                btn.textContent = 'Siliniyor...';
+                
+                try {
+                    const res = await fetch(`/api/admin/contacts/${encodeURIComponent(id)}`, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': `Bearer ${this.token}` }
+                    });
+                    
+                    const data = await res.json();
+                    if (data.success) {
+                        const contactItem = btn.closest('.contact-item');
+                        if (contactItem) {
+                            contactItem.style.transition = 'opacity 0.3s';
+                            contactItem.style.opacity = '0';
+                            setTimeout(() => {
+                                contactItem.remove();
+                                if (recent && recent.children.length === 0) {
+                                    recent.innerHTML = '<p>Henüz mesaj yok</p>';
+                                }
+                            }, 300);
+                        }
+                        
+                        this.showMessage('Mesaj silindi', 'success');
+                        this.loadContacts();
+                        this.loadRecentContacts();
+                    } else {
+                        btn.disabled = false;
+                        btn.textContent = 'Sil';
+                        this.showMessage('Mesaj silinemedi', 'error');
+                    }
+                } catch (error) {
+                    console.error('Delete contact error:', error);
+                    btn.disabled = false;
+                    btn.textContent = 'Sil';
+                    this.showMessage('Mesaj silinemedi', 'error');
+                }
+            };
+            
+            recent._contactDeleteHandler = handler;
+            recent.addEventListener('click', handler);
+        }
+    }
+
     init() {
         console.log('=== ADMIN PANEL INIT BAŞLADI ===');
         this.setupEventListeners();
@@ -153,6 +286,7 @@ class AdminPanel {
                         const deleteServiceId = e.target.closest('[data-action]').getAttribute('data-service-id');
                         this.deleteService(deleteServiceId);
                         break;
+                    // delete-contact artık setupContactActions içinde delegate pattern ile hallediliyor
                 }
             }
         });
@@ -517,18 +651,35 @@ class AdminPanel {
                     return;
                 }
 
-                const html = contacts.map(contact => `
+                const dedup = [];
+                const seenKeys = new Set();
+                contacts.forEach(c => {
+                    const key = c.id || `${c.name}|${c.phone}|${c.created_at}`;
+                    if (!seenKeys.has(key)) { seenKeys.add(key); dedup.push(c); }
+                });
+
+                const html = dedup.map(contact => {
+                    const created = contact.createdAt || contact.created_at || contact.created || contact.timestamp;
+                    const createdText = created ? new Date(created).toLocaleDateString('tr-TR') : '';
+                    const msg = (contact.message || contact.msg || '').toString();
+                    const phone = contact.phone || contact.tel || '';
+                    return `
                     <div class="contact-item">
                         <div class="contact-header">
                             <span class="contact-name">${contact.name}</span>
-                            <span class="contact-date">${new Date(contact.createdAt).toLocaleDateString('tr-TR')}</span>
+                            <span class="contact-date">${createdText}</span>
                         </div>
                         <span class="contact-service">${contact.service}</span>
-                        <p class="contact-message">${contact.message.substring(0, 100)}${contact.message.length > 100 ? '...' : ''}</p>
+                        <p class="contact-message">${msg.substring(0, 100)}${msg.length > 100 ? '...' : ''}</p>
+                        ${phone ? `<div class="contact-phone">📞 ${phone}</div>` : ''}
+                        <div class="contact-actions">
+                            <button class="btn btn-danger btn-xs" data-action="delete-contact" data-id="${contact.id}">Sil</button>
+                        </div>
                     </div>
-                `).join('');
+                `;}).join('');
 
                 container.innerHTML = html;
+                this.setupContactActions();
             }
         } catch (error) {
             console.error('Recent contacts loading error:', error);
@@ -728,18 +879,35 @@ class AdminPanel {
                     return;
                 }
 
-                const html = contacts.map(contact => `
+                const dedup = [];
+                const seenKeys = new Set();
+                contacts.forEach(c => {
+                    const key = c.id || `${c.name}|${c.phone}|${c.created_at}`;
+                    if (!seenKeys.has(key)) { seenKeys.add(key); dedup.push(c); }
+                });
+
+                const html = dedup.map(contact => {
+                    const created = contact.createdAt || contact.created_at || contact.created || contact.timestamp;
+                    const createdText = created ? new Date(created).toLocaleString('tr-TR') : '';
+                    const msg = contact.message || contact.msg || '';
+                    const phone = contact.phone || contact.tel || '';
+                    return `
                     <div class="contact-item">
                         <div class="contact-header">
                             <span class="contact-name">${contact.name}</span>
-                            <span class="contact-date">${new Date(contact.createdAt).toLocaleDateString('tr-TR')}</span>
+                            <span class="contact-date">${createdText}</span>
                         </div>
                         <span class="contact-service">${contact.service}</span>
-                        <p class="contact-message">${contact.message}</p>
+                        <p class="contact-message">${msg}</p>
+                        ${phone ? `<div class="contact-phone">📞 ${phone}</div>` : ''}
+                        <div class="contact-actions">
+                            <button class="btn btn-danger btn-xs" data-action="delete-contact" data-id="${contact.id}">Sil</button>
+                        </div>
                     </div>
-                `).join('');
+                `;}).join('');
 
                 container.innerHTML = html;
+                this.setupContactActions();
             }
         } catch (error) {
             console.error('Contacts loading error:', error);
