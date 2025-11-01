@@ -30,7 +30,7 @@ function updateFooter(settings) {
     const homeLink = document.getElementById('footer-home-link');
     if (homeLink) {
         homeLink.textContent = settings.footer_home_link || 'Ana Sayfa';
-        homeLink.href = settings.footer_home_link_url || '/ANASYFA';
+        homeLink.href = settings.footer_home_link_url || '/';
     }
 
     const servicesLink = document.getElementById('footer-services-link');

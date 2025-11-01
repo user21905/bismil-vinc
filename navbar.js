@@ -41,7 +41,7 @@ function updateNavbar(settings) {
         if (window.location.pathname === '/' || window.location.pathname === '/ANASYFA') {
             homeLink.href = '#hero-section';
         } else {
-            homeLink.href = '/ANASYFA';
+            homeLink.href = '/';
         }
     }
 
@@ -52,7 +52,7 @@ function updateNavbar(settings) {
         if (window.location.pathname === '/' || window.location.pathname === '/ANASYFA') {
             servicesLink.href = '#services';
         } else {
-            servicesLink.href = '/ANASYFA#services';
+            servicesLink.href = '/#services';
         }
     }
 
@@ -63,7 +63,7 @@ function updateNavbar(settings) {
         if (window.location.pathname === '/' || window.location.pathname === '/ANASYFA') {
             aboutLink.href = '#about';
         } else {
-            aboutLink.href = '/ANASYFA#about';
+            aboutLink.href = '/#about';
         }
     }
 
@@ -74,7 +74,7 @@ function updateNavbar(settings) {
         if (window.location.pathname === '/' || window.location.pathname === '/ANASYFA') {
             contactLink.href = '#contact';
         } else {
-            contactLink.href = '/ANASYFA#contact';
+            contactLink.href = '/#contact';
         }
     }
 }

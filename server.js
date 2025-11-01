@@ -264,9 +264,9 @@ app.get('/', (req, res) => {
     }
 });
 
-// Anasayfa için alternatif URL
+// Anasayfa için alternatif URL - 301 redirect ile canonical URL'e yönlendir
 app.get('/ANASYFA', (req, res) => {
-    res.sendFile(path.join(__dirname, 'index.html'));
+    res.redirect(301, '/');
 });
 
 // Admin Panel Route

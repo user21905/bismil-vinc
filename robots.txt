@@ -7,11 +7,6 @@ Allow: /mobil-vinc-kiralama
 Allow: /insaat-kurulum-hizmetleri
 Allow: /petrol-kuyusu-vinc-hizmetleri
 Allow: /petrol-insaat-sahasi-kurulum
-Allow: /platform-lift-kiralama
-Allow: /hakkimizda
-Allow: /iletisim
-Allow: /referanslar
-Allow: /blog
 
 # CSS, JS ve resim dosyalarına izin ver
 Allow: /*.css
